@@ -147,6 +147,12 @@ function displayBacktestResults(data) {
         (data.metrics.max_drawdown).toFixed(2) + '%';
     document.getElementById('metric-days').textContent =
         data.metrics.days;
+    
+    // Alpha metric
+    const alpha = data.metrics.alpha || 0;
+    const alphaEl = document.getElementById('metric-alpha');
+    alphaEl.textContent = (alpha).toFixed(2) + '%';
+    alphaEl.style.color = alpha >= 0 ? '#155724' : '#721c24';
 
     // Plot cumulative returns
     plotCumulativeReturns(data.cumulative_returns);

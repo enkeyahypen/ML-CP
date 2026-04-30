@@ -154,6 +154,20 @@ def backtest_api():
         drawdown = (cum_returns - running_max) / running_max
         max_dd = drawdown.min() * 100
         
+        # Alpha calculation (excess return vs NIFTY 50 benchmark)
+        alpha = 0.0
+        benchmark_return = 0.0
+        if not perf_df.empty:
+            # Get NIFTY data for the same date range
+            nifty_data = perf_df[(perf_df["date"] >= pd.to_datetime(start_date)) & 
+                                  (perf_df["date"] <= pd.to_datetime(end_date))].copy()
+            if not nifty_data.empty and len(nifty_data) > 1:
+                nifty_final = nifty_data["nifty"].iloc[-1]
+                nifty_initial = nifty_data["nifty"].iloc[0]
+                benchmark_final_value = nifty_final / nifty_initial
+                benchmark_return = ((benchmark_final_value ** (1/years)) - 1) * 100 if years > 0 else 0
+                alpha = annualized - benchmark_return
+        
         return jsonify({
             "cumulative_returns": cum_returns_list,
             "daily_returns": daily_returns_list,
@@ -164,7 +178,9 @@ def backtest_api():
                 "sharpe_ratio": sharpe,
                 "max_drawdown": max_dd,
                 "final_value": final_value,
-                "days": days
+                "days": days,
+                "alpha": alpha,
+                "benchmark_return": benchmark_return
             }
         })
     
@@ -218,6 +234,17 @@ def generate_demo_backtest(start_date, end_date, portfolio_size, buy_threshold):
     drawdown = (cum_returns - running_max) / running_max
     max_dd = np.min(drawdown) * 100
     
+    # Alpha calculation for demo mode
+    alpha = 0.0
+    benchmark_return = 0.0
+    if "nifty" in df.columns and len(df) > 1:
+        nifty_values = df["nifty"].values
+        nifty_final = nifty_values[-1]
+        nifty_initial = nifty_values[0]
+        benchmark_final_value = nifty_final / nifty_initial
+        benchmark_return = ((benchmark_final_value ** (1/years)) - 1) * 100 if years > 0 else 0
+        alpha = annualized - benchmark_return
+    
     return jsonify({
         "cumulative_returns": cum_returns_list,
         "daily_returns": daily_returns_list,
@@ -228,7 +255,9 @@ def generate_demo_backtest(start_date, end_date, portfolio_size, buy_threshold):
             "sharpe_ratio": sharpe,
             "max_drawdown": max_dd,
             "final_value": final_value,
-            "days": days
+            "days": days,
+            "alpha": alpha,
+            "benchmark_return": benchmark_return
         },
         "note": "Demo data from historical performance.csv"
     })
