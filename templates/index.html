@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trading Strategy Dashboard</title>
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: #f5f5f5;
+            padding: 10px;
+        }
+
+        .header {
+            background: #333;
+            color: white;
+            padding: 15px;
+            margin-bottom: 15px;
+            border-radius: 3px;
+        }
+
+        .header h1 {
+            font-size: 24px;
+        }
+
+        .container {
+            display: grid;
+            grid-template-columns: 300px 1fr;
+            gap: 15px;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .panel {
+            background: white;
+            border: 1px solid #ddd;
+            padding: 15px;
+            border-radius: 3px;
+        }
+
+        .panel-left {
+            grid-column: 1;
+        }
+
+        .panel-right {
+            grid-column: 2;
+            display: grid;
+            grid-template-rows: auto auto auto;
+            gap: 15px;
+        }
+
+        .panel-title {
+            font-weight: bold;
+            font-size: 14px;
+            margin-bottom: 12px;
+            border-bottom: 1px solid #ddd;
+            padding-bottom: 8px;
+        }
+
+        .control-group {
+            margin-bottom: 15px;
+        }
+
+        .control-label {
+            font-size: 12px;
+            font-weight: bold;
+            margin-bottom: 4px;
+            display: block;
+        }
+
+        .control-value {
+            font-size: 11px;
+            color: #666;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            height: 5px;
+            border-radius: 3px;
+            background: #ddd;
+            outline: none;
+        }
+
+        input[type="date"] {
+            width: 100%;
+            padding: 6px;
+            font-size: 12px;
+            border: 1px solid #ddd;
+            border-radius: 3px;
+        }
+
+        select {
+            width: 100%;
+            padding: 6px;
+            font-size: 12px;
+            border: 1px solid #ddd;
+            border-radius: 3px;
+        }
+
+        .multi-select-box {
+            border: 1px solid #ddd;
+            border-radius: 3px;
+            padding: 8px;
+            max-height: 150px;
+            overflow-y: auto;
+            font-size: 12px;
+        }
+
+        .multi-select-box label {
+            display: block;
+            margin-bottom: 4px;
+        }
+
+        .multi-select-box input {
+            margin-right: 4px;
+        }
+
+        button {
+            background: #333;
+            color: white;
+            border: none;
+            padding: 8px 15px;
+            font-size: 12px;
+            border-radius: 3px;
+            cursor: pointer;
+            width: 100%;
+            margin-top: 12px;
+        }
+
+        button:hover {
+            background: #555;
+        }
+
+        button:disabled {
+            background: #aaa;
+            cursor: not-allowed;
+        }
+
+        .status {
+            font-size: 11px;
+            padding: 6px;
+            margin-top: 8px;
+            background: #f0f0f0;
+            border-radius: 3px;
+            text-align: center;
+        }
+
+        .status.loading {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        .status.error {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .status.success {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .chart-container {
+            background: white;
+            border: 1px solid #ddd;
+            border-radius: 3px;
+            padding: 10px;
+            min-height: 350px;
+        }
+
+        .metrics {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            font-size: 11px;
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 1px solid #ddd;
+        }
+
+        .metric {
+            background: #f9f9f9;
+            padding: 6px;
+            border-radius: 3px;
+        }
+
+        .metric-label {
+            font-weight: bold;
+            color: #666;
+        }
+
+        .metric-value {
+            font-size: 13px;
+            color: #333;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 5px;
+            margin-bottom: 12px;
+            border-bottom: 1px solid #ddd;
+        }
+
+        .tab-button {
+            background: #f0f0f0;
+            color: #333;
+            border: none;
+            padding: 6px 12px;
+            font-size: 11px;
+            border-radius: 3px 3px 0 0;
+            cursor: pointer;
+            width: auto;
+            margin: 0;
+        }
+
+        .tab-button.active {
+            background: #333;
+            color: white;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        @media (max-width: 1200px) {
+            .container {
+                grid-template-columns: 1fr;
+            }
+
+            .panel-left {
+                grid-column: 1;
+            }
+
+            .panel-right {
+                grid-column: 1;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="header">
+        <h1>Trading Strategy Dashboard</h1>
+        <span id="health-status" style="font-size: 12px;"></span>
+    </div>
+
+    <div class="container">
+        <!-- LEFT PANEL: CONTROLS -->
+        <div class="panel panel-left">
+            <div class="panel-title">Parameters</div>
+
+            <!-- Portfolio Size -->
+            <div class="control-group">
+                <label class="control-label">Portfolio Size</label>
+                <input type="range" id="portfolio-size" min="1" max="50" value="10" step="1">
+                <div class="control-value">Top <span id="portfolio-size-value">10</span> stocks daily</div>
+            </div>
+
+            <!-- Buy Signal Threshold -->
+            <div class="control-group">
+                <label class="control-label">Buy Signal Threshold</label>
+                <input type="range" id="buy-threshold" min="0.1" max="0.9" value="0.45" step="0.05">
+                <div class="control-value">Probability > <span id="buy-threshold-value">0.45</span></div>
+            </div>
+
+            <!-- Feature Windows -->
+            <div class="control-group">
+                <label class="control-label">Feature Windows (days)</label>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 5px; font-size: 11px;">
+                    <div>
+                        Return 5d: <input type="number" id="window-return-5" value="5" min="1" max="30"
+                            style="width: 50px;">
+                    </div>
+                    <div>
+                        Return 20d: <input type="number" id="window-return-20" value="20" min="1" max="60"
+                            style="width: 50px;">
+                    </div>
+                    <div>
+                        MA Short: <input type="number" id="window-ma-short" value="20" min="1" max="60"
+                            style="width: 50px;">
+                    </div>
+                    <div>
+                        MA Long: <input type="number" id="window-ma-long" value="50" min="1" max="120"
+                            style="width: 50px;">
+                    </div>
+                    <div>
+                        Volatility: <input type="number" id="window-volatility" value="10" min="1" max="30"
+                            style="width: 50px;">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Date Range -->
+            <div class="control-group">
+                <label class="control-label">Date Range</label>
+                <label style="font-size: 11px; margin-top: 4px;">From:</label>
+                <input type="date" id="start-date" value="2018-01-01">
+                <label style="font-size: 11px; margin-top: 6px;">To:</label>
+                <input type="date" id="end-date" value="2021-12-31">
+            </div>
+
+            <!-- Stock Universe -->
+            <div class="control-group">
+                <label class="control-label">Stock Universe</label>
+                <select id="universe-filter" style="height: 30px;">
+                    <option value="">All Stocks</option>
+                    <option value="top20">Top 20 by Volume</option>
+                    <option value="custom">Custom List</option>
+                </select>
+                <div id="custom-stocks-div" style="display: none; margin-top: 8px;">
+                    <input type="text" id="custom-stocks" placeholder="e.g., TCS,INFY,RELIANCE"
+                        style="width: 100%; padding: 6px; font-size: 11px; border: 1px solid #ddd;">
+                </div>
+            </div>
+
+            <!-- Run Button -->
+            <button id="run-backtest" onclick="runBacktest()">Run Backtest</button>
+            <div id="status" class="status" style="display: none;"></div>
+        </div>
+
+        <!-- RIGHT PANEL: PLOTS & RESULTS -->
+        <div class="panel panel-right">
+            <!-- Tabs -->
+            <div>
+                <div class="tabs">
+                    <button class="tab-button active" onclick="switchTab('backtest')">Backtest</button>
+                    <button class="tab-button" onclick="switchTab('realtime')">Real-time</button>
+                    <button class="tab-button" onclick="switchTab('signals')">Stock Signals</button>
+                </div>
+
+                <!-- Backtest Tab -->
+                <div id="backtest-tab" class="tab-content active">
+                    <div class="chart-container">
+                        <div id="chart-cumulative"></div>
+                    </div>
+                    <div class="metrics" id="metrics-container" style="display: none;">
+                        <div class="metric">
+                            <div class="metric-label">Total Return</div>
+                            <div class="metric-value" id="metric-total-return">-</div>
+                        </div>
+                        <div class="metric">
+                            <div class="metric-label">Annualized Return</div>
+                            <div class="metric-value" id="metric-annualized-return">-</div>
+                        </div>
+                        <div class="metric">
+                            <div class="metric-label">Volatility</div>
+                            <div class="metric-value" id="metric-volatility">-</div>
+                        </div>
+                        <div class="metric">
+                            <div class="metric-label">Sharpe Ratio</div>
+                            <div class="metric-value" id="metric-sharpe">-</div>
+                        </div>
+                        <div class="metric">
+                            <div class="metric-label">Max Drawdown</div>
+                            <div class="metric-value" id="metric-max-dd">-</div>
+                        </div>
+                        <div class="metric">
+                            <div class="metric-label">Days</div>
+                            <div class="metric-value" id="metric-days">-</div>
+                        </div>
+                    </div>
+
+                    <div class="chart-container" style="margin-top: 15px;">
+                        <div id="chart-daily-returns"></div>
+                    </div>
+
+                    <div class="chart-container" style="margin-top: 15px;">
+                        <div id="chart-rankings"></div>
+                    </div>
+                </div>
+
+                <!-- Real-time Tab -->
+                <div id="realtime-tab" class="tab-content">
+                    <div style="margin-bottom: 12px;">
+                        <label class="control-label">Select Stock</label>
+                        <input type="text" id="realtime-symbol" placeholder="e.g., TCS"
+                            style="width: 100%; padding: 6px; font-size: 12px; border: 1px solid #ddd;">
+                        <button onclick="predictStock()" style="margin-top: 8px;">Predict</button>
+                    </div>
+                    <div id="realtime-result" class="chart-container" style="display: none;">
+                        <div id="realtime-content"></div>
+                    </div>
+                </div>
+
+                <!-- Stock Signals Tab -->
+                <div id="signals-tab" class="tab-content">
+                    <div style="margin-bottom: 12px;">
+                        <label class="control-label">Select Stock for Deep Dive</label>
+                        <input type="text" id="signals-symbol" placeholder="e.g., TCS"
+                            style="width: 100%; padding: 6px; font-size: 12px; border: 1px solid #ddd;">
+                        <button onclick="getStockSignals()" style="margin-top: 8px;">Analyze</button>
+                    </div>
+                    <div id="signals-result" class="chart-container" style="display: none;">
+                        <div id="signals-chart"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/app.js"></script>
+    <script src="/static/plots.js"></script>
+</body>
+
+</html>
